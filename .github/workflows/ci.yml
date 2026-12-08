@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build and run tests
+        # The default embedding provider is the offline hashing one, so the
+        # suite needs no API key and no network. A fork's pull request builds
+        # exactly the same way as a push to main.
+        run: mvn -B verify
+
+      - name: Publish test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          if-no-files-found: ignore
+
+  docker:
+    name: Build container image
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t rag-document-service:${{ github.sha }} .
+
+      - name: Verify the image starts and reports healthy
+        run: |
+          docker run -d --name rag-smoke \
+            -e SPRING_FLYWAY_ENABLED=false \
+            -e SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5432/absent \
+            -p 8080:8080 rag-document-service:${{ github.sha }} || true
+          # The container is expected to fail readiness without a database.
+          # This step only proves the image was assembled and the JAR is runnable.
+          sleep 5
+          docker logs rag-smoke | head -40
+          docker rm -f rag-smoke

@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: rag-document-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ragdoc}
+    username: ${DB_USER:ragdoc}
+    password: ${DB_PASSWORD:ragdoc}
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /docs
+
+rag:
+  chunking:
+    # Roughly 250 words. Large enough to keep a claim and its qualifier
+    # together, small enough that one embedding still represents the chunk.
+    max-chars: 1200
+    overlap-chars: 200
+  embedding:
+    # "hashing" needs no API key and keeps CI self-contained.
+    # "openai" gives real semantic retrieval.
+    provider: ${EMBEDDING_PROVIDER:hashing}
+    dimension: 1536
+    model: text-embedding-3-small
+    api-key: ${OPENAI_API_KEY:}
+    base-url: https://api.openai.com
+
+logging:
+  level:
+    io.aryaman.ragdoc: INFO
